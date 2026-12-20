@@ -187,7 +187,7 @@
     <button id="sigDone">完成</button>
   </div>
 </div>
-<footer id="ver">A4 = 440 Hz · 學生版 v16</footer>
+<footer id="ver">A4 = 440 Hz · 學生版 v17</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -651,12 +651,15 @@ function fillSigCol(el, values, current, onPick) {
     el.appendChild(b);
   });
   const pad2 = document.createElement('div'); pad2.style.height = '88px'; el.appendChild(pad2);
+  let init = true;
   requestAnimationFrame(() => {
     const sel = el.querySelector('.sel');
-    if (sel) el.scrollTop = sel.offsetTop - 88;
+    if (sel) el.scrollTop = sel.offsetTop - el.offsetTop - 88;
+    setTimeout(() => { init = false; }, 150);
   });
   let t = null;
   el.onscroll = () => {
+    if (init) return;
     clearTimeout(t);
     t = setTimeout(() => {
       const idx = Math.max(0, Math.min(values.length - 1, Math.round(el.scrollTop / 44)));

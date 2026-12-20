@@ -1,5 +1,5 @@
-const CACHE = 'guitar-student-v5';
-const ASSETS = ['./', 'index.html', 'pitch.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'guitar-student-v6';
+const ASSETS = ['./', 'index.html', 'pitch.js', 'manifest.webmanifest', 'icon2-192.png', 'icon2-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

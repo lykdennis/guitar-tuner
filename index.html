@@ -88,6 +88,29 @@
   #pattern .normal .dot { width:24px; height:24px; background:#8b929e; }
   #pattern .mute .dot { width:24px; height:24px; background:transparent; border:2px solid #4a4f59; }
   .legend { color:#6b7280; font-size:13px; margin-top:2px; }
+  #unitRow { display:flex; gap:8px; justify-content:center; margin:2px 0 4px; }
+  #unitRow button { width:54px; height:44px; border-radius:12px; border:0; background:#22252c;
+                    color:#9aa1ad; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  #unitRow button.active { background:#ffb020; color:#14161a; }
+  #unitRow svg { width:26px; height:34px; }
+  #sigBtn { border:0; background:#22252c; color:#f2f3f5; font-size:30px; font-weight:700;
+            padding:8px 34px; border-radius:14px; cursor:pointer; font-variant-numeric:tabular-nums; }
+  #sigBtn:active { background:#2c3038; }
+  #sigSheet { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none;
+              align-items:flex-end; z-index:50; }
+  #sigSheet.open { display:flex; }
+  .sigPanel { background:#1b1e24; width:100%; border-radius:20px 20px 0 0; padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px)); }
+  .sigPanel h3 { margin:0 0 10px; font-size:17px; text-align:center; }
+  .sigCols { display:flex; align-items:center; justify-content:center; gap:10px; }
+  .sigCol { height:220px; overflow-y:auto; scroll-snap-type:y mandatory; width:110px;
+            scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .sigCol::-webkit-scrollbar { display:none; }
+  .sigCol button { display:block; width:100%; height:44px; scroll-snap-align:center; border:0;
+                   background:transparent; color:#6b7280; font-size:22px; font-weight:600; cursor:pointer; }
+  .sigCol button.sel { color:#ffb020; font-size:28px; font-weight:800; }
+  .sigSlash { font-size:34px; font-weight:700; color:#9aa1ad; }
+  #sigDone { margin-top:14px; width:100%; border:0; border-radius:14px; padding:14px 0;
+             font-size:18px; font-weight:700; background:#ffb020; color:#14161a; cursor:pointer; }
   #beatDots { display:flex; gap:10px; justify-content:center; margin:12px 0 4px; min-height:16px; }
   #beatDots span { width:14px; height:14px; border-radius:50%; background:#2c3038; }
   #beatDots span.on { background:#3ddc84; }
@@ -131,6 +154,7 @@
   <section id="panelMetro">
     <div id="bpm">80</div>
     <div id="bpmLabel">BPM</div>
+    <div id="unitRow"></div>
     <div class="bpmRow">
       <button class="round" id="bpmMinus">−</button>
       <input type="range" id="bpmSlider" min="20" max="300" value="80">
@@ -138,10 +162,8 @@
     </div>
     <button id="tapBtn">Tap Tempo</button>
 
-    <div class="rowLabel">每小節拍數</div>
-    <div class="stepper">
-      <button id="beatsMinus">−</button><div class="val" id="beatsVal">4</div><button id="beatsPlus">+</button>
-    </div>
+    <div class="rowLabel">拍號（Time Signature）</div>
+    <button id="sigBtn">4/4</button>
 
     <div class="rowLabel">Subdivision（每拍分幾多）</div>
     <div class="chips" id="subChips"></div>
@@ -154,7 +176,18 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
-<footer id="ver">A4 = 440 Hz · 學生版 v15</footer>
+<div id="sigSheet">
+  <div class="sigPanel">
+    <h3>拍號</h3>
+    <div class="sigCols">
+      <div class="sigCol" id="sigNumCol"></div>
+      <div class="sigSlash">/</div>
+      <div class="sigCol" id="sigDenCol"></div>
+    </div>
+    <button id="sigDone">完成</button>
+  </div>
+</div>
+<footer id="ver">A4 = 440 Hz · 學生版 v16</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -164,10 +197,19 @@ const store = {
   load() { try { return JSON.parse(localStorage.getItem('gt-settings')) || {}; } catch { return {}; } },
   save(s) { try { localStorage.setItem('gt-settings', JSON.stringify(s)); } catch {} }
 };
-const settings = Object.assign({ bpm: 80, beats: 4, subdiv: 1, pattern: [2], mode: 'guitar' }, store.load());
+const settings = Object.assign({ bpm: 80, num: 4, den: 4, unit: 'quarter', subdiv: 1, pattern: null, mode: 'guitar' }, store.load());
+if (settings.beats && !store.load().num) settings.num = settings.beats;
+delete settings.beats;
+settings.num = Math.max(1, Math.min(12, settings.num || 4));
+if (![2, 4, 8].includes(settings.den)) settings.den = 4;
+if (!['half', 'quarter', 'dotted', 'eighth'].includes(settings.unit)) settings.unit = 'quarter';
+function defaultPattern() {
+  return Array.from({ length: settings.num }, (_, i) =>
+    i === 0 || (settings.den === 8 && settings.num % 3 === 0 && settings.num > 3 && i % 3 === 0) ? 2 : 1);
+}
 settings.subdiv = Math.max(1, Math.min(6, settings.subdiv || 1));
-if (!Array.isArray(settings.pattern) || settings.pattern.length !== settings.subdiv)
-  settings.pattern = Array.from({ length: settings.subdiv }, (_, i) => i === 0 ? 2 : 1);
+if (!Array.isArray(settings.pattern) || settings.pattern.length !== settings.num)
+  settings.pattern = defaultPattern();
 const persist = () => store.save(settings);
 
 /* ---------- Wake lock ---------- */
@@ -545,17 +587,14 @@ let nextTime = 0, curBeat = 0, curSub = 0, timerId = null, drawQueue = [], drawR
 function renderMetro() {
   $('bpm').textContent = settings.bpm;
   $('bpmSlider').value = settings.bpm;
-  $('beatsVal').textContent = settings.beats;
+  $('sigBtn').textContent = settings.num + '/' + settings.den;
+  renderUnits();
   const chips = $('subChips'); chips.innerHTML = '';
   for (let n = 1; n <= 6; n++) {
     const b = document.createElement('button');
     b.textContent = n;
     b.className = n === settings.subdiv ? 'active' : '';
-    b.onclick = () => {
-      settings.subdiv = n;
-      settings.pattern = Array.from({ length: n }, (_, i) => i === 0 ? 2 : 1);
-      persist(); renderMetro();
-    };
+    b.onclick = () => { settings.subdiv = n; persist(); renderMetro(); };
     chips.appendChild(b);
   }
   const pat = $('pattern'); pat.innerHTML = '';
@@ -567,7 +606,7 @@ function renderMetro() {
     pat.appendChild(b);
   });
   const dots = $('beatDots'); dots.innerHTML = '';
-  for (let i = 0; i < settings.beats; i++) dots.appendChild(document.createElement('span'));
+  for (let i = 0; i < settings.num; i++) dots.appendChild(document.createElement('span'));
 }
 function setBpm(v) {
   settings.bpm = Math.max(20, Math.min(300, Math.round(v)));
@@ -576,8 +615,77 @@ function setBpm(v) {
 $('bpmSlider').oninput = e => setBpm(+e.target.value);
 $('bpmMinus').onclick = () => setBpm(settings.bpm - 1);
 $('bpmPlus').onclick = () => setBpm(settings.bpm + 1);
-$('beatsMinus').onclick = () => { settings.beats = Math.max(1, settings.beats - 1); persist(); renderMetro(); };
-$('beatsPlus').onclick = () => { settings.beats = Math.min(12, settings.beats + 1); persist(); renderMetro(); };
+const UNIT_VAL = { half: 2, quarter: 1, dotted: 1.5, eighth: 0.5 }; // in quarter notes
+const DEN_VAL = { 2: 2, 4: 1, 8: 0.5 };
+function noteSvg(unit) {
+  const open = unit === 'half';
+  const head = `<ellipse cx="9" cy="27" rx="6.5" ry="4.6" transform="rotate(-18 9 27)"
+    fill="${open ? 'none' : 'currentColor'}" stroke="currentColor" stroke-width="2"/>`;
+  const stem = '<rect x="14.2" y="4" width="2.2" height="23" fill="currentColor"/>';
+  const flag = unit === 'eighth'
+    ? '<path d="M16.4 4 q7 2 6 9 q-1-5-6-6 z" fill="currentColor"/>' : '';
+  const dot = unit === 'dotted' ? '<circle cx="22" cy="27" r="2.2" fill="currentColor"/>' : '';
+  return `<svg viewBox="0 0 26 34">${head}${stem}${flag}${dot}</svg>`;
+}
+function renderUnits() {
+  const row = $('unitRow'); row.innerHTML = '';
+  for (const u of ['half', 'quarter', 'dotted', 'eighth']) {
+    const b = document.createElement('button');
+    b.innerHTML = noteSvg(u);
+    b.className = u === settings.unit ? 'active' : '';
+    b.title = { half: '二分音符', quarter: '四分音符', dotted: 'Dotted quarter', eighth: '八分音符' }[u];
+    b.onclick = () => { settings.unit = u; persist(); renderMetro(); };
+    row.appendChild(b);
+  }
+}
+// Time signature picker (scroll columns, Soundbrenner-style)
+let pickNum = settings.num, pickDen = settings.den;
+function fillSigCol(el, values, current, onPick) {
+  el.innerHTML = '';
+  const pad = document.createElement('div'); pad.style.height = '88px'; el.appendChild(pad);
+  values.forEach(v => {
+    const b = document.createElement('button');
+    b.textContent = v;
+    b.className = v === current ? 'sel' : '';
+    b.onclick = () => { onPick(v); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+    el.appendChild(b);
+  });
+  const pad2 = document.createElement('div'); pad2.style.height = '88px'; el.appendChild(pad2);
+  requestAnimationFrame(() => {
+    const sel = el.querySelector('.sel');
+    if (sel) el.scrollTop = sel.offsetTop - 88;
+  });
+  let t = null;
+  el.onscroll = () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const idx = Math.max(0, Math.min(values.length - 1, Math.round(el.scrollTop / 44)));
+      onPick(values[idx]);
+    }, 80);
+  };
+}
+function openSig() {
+  pickNum = settings.num; pickDen = settings.den;
+  fillSigCol($('sigNumCol'), [1,2,3,4,5,6,7,8,9,10,11,12], pickNum, v => {
+    pickNum = v;
+    [...$('sigNumCol').querySelectorAll('button')].forEach(b =>
+      b.className = +b.textContent === v ? 'sel' : '');
+  });
+  fillSigCol($('sigDenCol'), [2,4,8], pickDen, v => {
+    pickDen = v;
+    [...$('sigDenCol').querySelectorAll('button')].forEach(b =>
+      b.className = +b.textContent === v ? 'sel' : '');
+  });
+  $('sigSheet').classList.add('open');
+}
+$('sigBtn').onclick = openSig;
+$('sigSheet').onclick = e => { if (e.target === $('sigSheet')) $('sigSheet').classList.remove('open'); };
+$('sigDone').onclick = () => {
+  settings.num = pickNum; settings.den = pickDen;
+  settings.pattern = defaultPattern();
+  persist(); renderMetro();
+  $('sigSheet').classList.remove('open');
+};
 
 let tapTimes = [];
 $('tapBtn').onclick = () => {
@@ -603,19 +711,19 @@ function click(time, kind) {
   osc.start(time); osc.stop(time + 0.07);
 }
 function scheduleStep() {
-  const v = settings.pattern[curSub];
+  const v = settings.pattern[curBeat];
   if (v > 0) {
     let kind;
-    if (curSub === 0 && curBeat === 0) kind = 'down';
+    if (curSub > 0) kind = 'sub';
+    else if (curBeat === 0 && v === 2) kind = 'down';
     else if (v === 2) kind = 'accent';
-    else if (curSub === 0) kind = 'beat';
-    else kind = 'sub';
+    else kind = 'beat';
     click(nextTime, kind);
   }
   if (curSub === 0) drawQueue.push({ beat: curBeat, time: nextTime });
-  nextTime += 60 / settings.bpm / settings.subdiv;
+  nextTime += (60 / settings.bpm) * (DEN_VAL[settings.den] / UNIT_VAL[settings.unit]) / settings.subdiv;
   curSub++;
-  if (curSub >= settings.subdiv) { curSub = 0; curBeat = (curBeat + 1) % settings.beats; }
+  if (curSub >= settings.subdiv) { curSub = 0; curBeat = (curBeat + 1) % settings.num; }
 }
 function scheduler() {
   while (nextTime < metroCtx.currentTime + 0.12) scheduleStep();

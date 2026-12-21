@@ -59,6 +59,12 @@
   .pegG.active .pegLabel { fill:#ffb020; }
   .pegG.good .pegBtn { fill:#3ddc84; stroke:#3ddc84; }
   .pegG.good .pegLabel { fill:#3ddc84; }
+  .pegG.locked .pegBtn { stroke:#f2f3f5; stroke-width:3; }
+  #autoRow { display:flex; justify-content:center; margin-top:2px; }
+  #autoBtn { height:40px; min-width:130px; padding:0 22px; border-radius:12px; border:0;
+             background:#22252c; color:#9aa1ad; font-size:16px; font-weight:700; cursor:pointer; }
+  #autoBtn.active { background:#ffb020; color:#14161a; }
+  #panelTuner.chromatic #autoRow { display:none; }
   .stringLine { stroke:#d8dbe0; stroke-width:1.6; opacity:.85; }
   .stringLine.active { stroke:#ffb020; stroke-width:2.6; opacity:1; }
   .stringLine.good { stroke:#3ddc84; stroke-width:2.6; opacity:1; }
@@ -148,11 +154,12 @@
         <div id="freqText"></div>
     </div>
     <div id="headstock"></div>
+    <div id="autoRow"><button id="autoBtn" class="active">自動</button></div>
     <div class="levelWrap">
       <label>輸入音量</label>
       <div class="level"><div id="levelBar"></div></div>
     </div>
-    <div class="hint">㩒一下畫面開始，手機放近樂器，逐條弦彈。<br>㩒弦鈕可以聽嗰條弦嘅標準音。變綠即係準（±3 cents 內）。</div>
+    <div class="hint">㩒一下畫面開始，手機放近樂器，逐條弦彈。<br>㩒弦鈕聽標準音兼鎖定嗰條弦，㩒「自動」回復自動識別。變綠即係準（±3 cents 內）。</div>
   </section>
 
   <section id="panelMetro">
@@ -190,7 +197,7 @@
     <button id="sigDone">完成</button>
   </div>
 </div>
-<footer id="ver">A4 = 440 Hz · 學生版 v23</footer>
+<footer id="ver">A4 = 440 Hz · 學生版 v24</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -429,7 +436,7 @@ const MODES = {
     { n: 'E', f: 329.63, s: '2弦' }, { n: 'A', f: 440.00, s: '1弦' } ] },
   chromatic: { label: 'Chromatic', strings: null }
 };
-let pegEls = [], stringEls = [], toneUntil = 0, toneCtx = null;
+let pegEls = [], stringEls = [], toneUntil = 0, lockedString = null;
 // Peg placement like a real 3+3 / 2+2 headstock: [side, rowFromTop]
 const PEG_POS = {
   guitar:  [['L',2],['L',1],['L',0],['R',0],['R',1],['R',2]],
@@ -442,7 +449,7 @@ function renderModes() {
     const b = document.createElement('button');
     b.textContent = MODES[k].label;
     b.className = k === settings.mode ? 'active' : '';
-    b.onclick = () => { settings.mode = k; persist(); renderModes(); };
+    b.onclick = () => { settings.mode = k; lockedString = null; persist(); renderModes(); };
     row.appendChild(b);
   });
   $('panelTuner').classList.toggle('chromatic', settings.mode === 'chromatic');
@@ -500,12 +507,18 @@ function renderModes() {
   hs.querySelectorAll('.pegG').forEach(el => {
     const i = +el.dataset.i;
     pegEls[i] = el;
-    el.addEventListener('click', () => playRefTone(strings[i].f));
+    el.addEventListener('click', () => { lockedString = i; updateAutoBtn(); playRefTone(strings[i].f); });
   });
   stringEls = [...hs.querySelectorAll('.stringLine')];
+  updateAutoBtn();
 }
+function updateAutoBtn() {
+  $('autoBtn').className = lockedString === null ? 'active' : '';
+  pegEls.forEach((el, i) => { if (el) el.classList.toggle('locked', i === lockedString); });
+}
+$('autoBtn').onclick = () => { lockedString = null; updateAutoBtn(); };
 function playRefTone(freq) {
-  toneCtx = toneCtx || new (window.AudioContext || window.webkitAudioContext)();
+  const toneCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
   toneCtx.resume().catch(() => {});
   const t = toneCtx.currentTime;
   const gain = toneCtx.createGain();
@@ -521,6 +534,10 @@ function playRefTone(freq) {
     o.start(t); o.stop(t + 2.6);
   });
   toneUntil = performance.now() + 2600; // don't let the mic tune to the reference tone
+  freqHistory = [];
+  setTimeout(() => { // Android can freeze mic capture while a tone plays; restart it
+    if (tunerOn && $('panelTuner').classList.contains('active')) { stopTuner(); startTuner(); }
+  }, 2700);
 }
 function processPitch(r, noSmooth) {
   $('levelBar').style.width = Math.min(100, r.rms * 600) + '%';
@@ -542,7 +559,10 @@ function processPitch(r, noSmooth) {
     const strings = MODES[settings.mode].strings;
     if (strings) {
       let best = 0, bestCents = Infinity;
-      strings.forEach((st, i) => {
+      if (lockedString !== null && strings[lockedString]) {
+        best = lockedString;
+        bestCents = 1200 * Math.log2(freq / strings[best].f);
+      } else strings.forEach((st, i) => {
         const c = 1200 * Math.log2(freq / st.f);
         if (Math.abs(c) < Math.abs(bestCents)) { bestCents = c; best = i; }
       });
@@ -550,7 +570,7 @@ function processPitch(r, noSmooth) {
       name = strings[best].n; octave = '';
       const goodPeg = Math.abs(cents) <= 3;
       pegEls.forEach((el, i) => {
-        if (el) el.setAttribute('class', 'pegG' + (i === best ? (goodPeg ? ' good' : ' active') : ''));
+        if (el) el.setAttribute('class', 'pegG' + (i === best ? (goodPeg ? ' good' : ' active') : '') + (i === lockedString ? ' locked' : ''));
       });
       stringEls.forEach(el => {
         el.setAttribute('class', 'stringLine' +
@@ -568,7 +588,7 @@ function processPitch(r, noSmooth) {
     $('needle').style.left = (50 + Math.max(-100, Math.min(100, cents)) / 2) + '%';
     $('needle').style.background = good ? '#3ddc84' : '#f2f3f5';
   } else if (now - lastHeard > 1500 && lastHeard) {
-    pegEls.forEach(el => { if (el) el.setAttribute('class', 'pegG'); });
+    pegEls.forEach((el, i) => { if (el) el.setAttribute('class', 'pegG' + (i === lockedString ? ' locked' : '')); });
     stringEls.forEach(el => el.setAttribute('class', 'stringLine'));
     $('note').classList.add('dim');
     $('centsText').textContent = '';

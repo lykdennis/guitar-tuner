@@ -197,7 +197,7 @@
     <button id="sigDone">完成</button>
   </div>
 </div>
-<footer id="ver">A4 = 440 Hz · 學生版 v24</footer>
+<footer id="ver">A4 = 440 Hz · 學生版 v25</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -524,20 +524,20 @@ function playRefTone(freq) {
   const gain = toneCtx.createGain();
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.5);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
   gain.connect(toneCtx.destination);
   [[1, 1], [2, 0.4], [3, 0.15]].forEach(([mult, amp]) => {
     const o = toneCtx.createOscillator();
     o.type = 'sine'; o.frequency.value = freq * mult;
     const g = toneCtx.createGain(); g.gain.value = amp;
     o.connect(g); g.connect(gain);
-    o.start(t); o.stop(t + 2.6);
+    o.start(t); o.stop(t + 1.4);
   });
-  toneUntil = performance.now() + 2600; // don't let the mic tune to the reference tone
+  toneUntil = performance.now() + 1400; // don't let the mic tune to the reference tone
   freqHistory = [];
   setTimeout(() => { // Android can freeze mic capture while a tone plays; restart it
     if (tunerOn && $('panelTuner').classList.contains('active')) { stopTuner(); startTuner(); }
-  }, 2700);
+  }, 1500);
 }
 function processPitch(r, noSmooth) {
   $('levelBar').style.width = Math.min(100, r.rms * 600) + '%';

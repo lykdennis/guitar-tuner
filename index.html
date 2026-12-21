@@ -86,13 +86,15 @@
                 cursor:pointer; white-space:nowrap; margin-top:8px; }
   #shuffleBtn.active { background:#ffb020; color:#14161a; }
   #shuffleBtn[hidden] { display:none; }
-  #pattern { display:flex; flex-wrap:wrap; gap:4px 8px; justify-content:center; min-height:44px; align-items:center; margin:0 auto; }
-  #pattern button { border:0; background:transparent; cursor:pointer; padding:6px; }
-  #pattern .dot { display:block; border-radius:50%; margin:0 auto; }
-  #pattern .accent .dot { width:30px; height:30px; background:#ffb020; }
-  #pattern .normal .dot { width:24px; height:24px; background:#8b929e; }
-  #pattern .mute .dot { width:24px; height:24px; background:transparent; border:2px solid #4a4f59; }
-  .legend { color:#6b7280; font-size:13px; margin-top:2px; }
+  #pattern { display:flex; gap:6px; width:100%; margin-top:4px; }
+  #pattern button { flex:1 1 0; min-width:0; height:68px; border:0; background:transparent;
+                    cursor:pointer; padding:0; display:flex; align-items:flex-end; }
+  #pattern .bar { display:block; width:100%; border-radius:8px; transition:filter .05s; }
+  #pattern .accent .bar { height:60px; background:#ffb020; }
+  #pattern .normal .bar { height:40px; background:#8b929e; }
+  #pattern .mute .bar { height:40px; background:transparent; border:2px solid #4a4f59; box-sizing:border-box; }
+  #pattern button.on .bar { filter:brightness(1.9); box-shadow:0 0 14px rgba(255,255,255,.75); }
+  #pattern button.mute.on .bar { background:#f2f3f5; }
   #unitRow { display:flex; gap:8px; justify-content:center; margin:2px 0 4px; }
   #unitRow button { width:54px; height:44px; border-radius:12px; border:0; background:#22252c;
                     color:#9aa1ad; cursor:pointer; display:flex; align-items:center; justify-content:center; }
@@ -116,12 +118,6 @@
   .sigSlash { font-size:34px; font-weight:700; color:#9aa1ad; }
   #sigDone { margin-top:14px; width:100%; border:0; border-radius:14px; padding:14px 0;
              font-size:18px; font-weight:700; background:#ffb020; color:#14161a; cursor:pointer; }
-  #beatDots { display:flex; gap:10px; justify-content:center; margin:12px 0 4px; min-height:16px; }
-  #beatDots.many { gap:6px; }
-  #beatDots.many span { width:11px; height:11px; }
-  #beatDots span { width:14px; height:14px; border-radius:50%; background:#2c3038; }
-  #beatDots span.on { background:#3ddc84; }
-  #beatDots span.on.first { background:#ffb020; }
   .bigBtn { margin-top:auto; width:100%; border:0; border-radius:16px; padding:16px 0; font-size:21px;
             font-weight:700; cursor:pointer; background:#ffb020; color:#14161a; }
   .bigBtn.stop { background:#e5484d; color:#fff; }
@@ -176,11 +172,9 @@
     <div class="chips" id="subChips"></div>
     <button id="shuffleBtn" hidden>Shuffle</button>
 
-    <div class="rowLabel">Accent Pattern（㩒粒點切換）</div>
+    <div class="rowLabel">Accent Pattern（㩒條 Bar 切換）</div>
     <div id="pattern"></div>
-    <div class="legend">橙大點 = 重音　灰點 = 正常　空心 = 靜音</div>
 
-    <div id="beatDots"></div>
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
@@ -195,7 +189,7 @@
     <button id="sigDone">完成</button>
   </div>
 </div>
-<footer id="ver">A4 = 440 Hz · 學生版 v20</footer>
+<footer id="ver">A4 = 440 Hz · 學生版 v21</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -609,17 +603,13 @@ function renderMetro() {
   sh.hidden = !(settings.subdiv === 2 || settings.subdiv === 4);
   sh.className = settings.shuffle && !sh.hidden ? 'active' : '';
   const pat = $('pattern'); pat.innerHTML = '';
-  pat.style.maxWidth = settings.num > 6 ? Math.ceil(settings.num / 2) * 50 + 'px' : '';
   settings.pattern.forEach((v, i) => {
     const b = document.createElement('button');
     b.className = v === 2 ? 'accent' : v === 1 ? 'normal' : 'mute';
-    b.innerHTML = '<span class="dot"></span>';
+    b.innerHTML = '<span class="bar"></span>';
     b.onclick = () => { settings.pattern[i] = v === 2 ? 1 : v === 1 ? 0 : 2; persist(); renderMetro(); };
     pat.appendChild(b);
   });
-  const dots = $('beatDots'); dots.innerHTML = '';
-  dots.className = settings.num > 8 ? 'many' : '';
-  for (let i = 0; i < settings.num; i++) dots.appendChild(document.createElement('span'));
 }
 function setBpm(v) {
   settings.bpm = Math.max(20, Math.min(300, Math.round(v)));
@@ -755,9 +745,7 @@ function drawBeats() {
   let current = null;
   while (drawQueue.length && drawQueue[0].time <= now) current = drawQueue.shift();
   if (current) {
-    [...$('beatDots').children].forEach((el, i) => {
-      el.className = i === current.beat ? 'on' + (i === 0 ? ' first' : '') : '';
-    });
+    [...$('pattern').children].forEach((el, i) => el.classList.toggle('on', i === current.beat));
   }
 }
 async function startMetro() {
@@ -775,7 +763,7 @@ function stopMetro() {
   metroOn = false;
   if (timerId) clearInterval(timerId);
   if (drawRaf) cancelAnimationFrame(drawRaf);
-  [...$('beatDots').children].forEach(el => el.className = '');
+  [...$('pattern').children].forEach(el => el.classList.remove('on'));
   $('metroBtn').textContent = '開始';
   $('metroBtn').classList.remove('stop');
   if (!tunerOn) keepAwake(false);

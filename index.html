@@ -81,6 +81,10 @@
   .chips button { width:48px; height:46px; border-radius:14px; border:0; background:#22252c; color:#9aa1ad;
                   font-size:20px; font-weight:700; cursor:pointer; }
   .chips button.active { background:#ffb020; color:#14161a; }
+  #shuffleBtn { height:46px; padding:0 18px; border-radius:14px; border:0; background:#22252c;
+                color:#9aa1ad; font-size:16px; font-weight:700; cursor:pointer; }
+  #shuffleBtn.active { background:#ffb020; color:#14161a; }
+  #shuffleBtn[hidden] { display:none; }
   #pattern { display:flex; gap:8px; justify-content:center; min-height:44px; align-items:center; }
   #pattern button { border:0; background:transparent; cursor:pointer; padding:6px; }
   #pattern .dot { display:block; border-radius:50%; margin:0 auto; }
@@ -166,7 +170,7 @@
     <button id="sigBtn">4/4</button>
 
     <div class="rowLabel">Subdivision（每拍分幾多）</div>
-    <div class="chips" id="subChips"></div>
+    <div class="chips"><span class="chips" id="subChips"></span><button id="shuffleBtn" hidden>Shuffle</button></div>
 
     <div class="rowLabel">Accent Pattern（㩒粒點切換）</div>
     <div id="pattern"></div>
@@ -187,7 +191,7 @@
     <button id="sigDone">完成</button>
   </div>
 </div>
-<footer id="ver">A4 = 440 Hz · 學生版 v17</footer>
+<footer id="ver">A4 = 440 Hz · 學生版 v18</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -197,7 +201,7 @@ const store = {
   load() { try { return JSON.parse(localStorage.getItem('gt-settings')) || {}; } catch { return {}; } },
   save(s) { try { localStorage.setItem('gt-settings', JSON.stringify(s)); } catch {} }
 };
-const settings = Object.assign({ bpm: 80, num: 4, den: 4, unit: 'quarter', subdiv: 1, pattern: null, mode: 'guitar' }, store.load());
+const settings = Object.assign({ bpm: 80, num: 4, den: 4, unit: 'quarter', subdiv: 1, shuffle: false, pattern: null, mode: 'guitar' }, store.load());
 if (settings.beats && !store.load().num) settings.num = settings.beats;
 delete settings.beats;
 settings.num = Math.max(1, Math.min(12, settings.num || 4));
@@ -597,6 +601,9 @@ function renderMetro() {
     b.onclick = () => { settings.subdiv = n; persist(); renderMetro(); };
     chips.appendChild(b);
   }
+  const sh = $('shuffleBtn');
+  sh.hidden = !(settings.subdiv === 2 || settings.subdiv === 4);
+  sh.className = settings.shuffle && !sh.hidden ? 'active' : '';
   const pat = $('pattern'); pat.innerHTML = '';
   settings.pattern.forEach((v, i) => {
     const b = document.createElement('button');
@@ -681,6 +688,7 @@ function openSig() {
   });
   $('sigSheet').classList.add('open');
 }
+$('shuffleBtn').onclick = () => { settings.shuffle = !settings.shuffle; persist(); renderMetro(); };
 $('sigBtn').onclick = openSig;
 $('sigSheet').onclick = e => { if (e.target === $('sigSheet')) $('sigSheet').classList.remove('open'); };
 $('sigDone').onclick = () => {
@@ -724,7 +732,10 @@ function scheduleStep() {
     click(nextTime, kind);
   }
   if (curSub === 0) drawQueue.push({ beat: curBeat, time: nextTime });
-  nextTime += (60 / settings.bpm) * (DEN_VAL[settings.den] / UNIT_VAL[settings.unit]) / settings.subdiv;
+  const base = (60 / settings.bpm) * (DEN_VAL[settings.den] / UNIT_VAL[settings.unit]) / settings.subdiv;
+  nextTime += settings.shuffle && (settings.subdiv === 2 || settings.subdiv === 4)
+    ? base * 2 * (curSub % 2 === 0 ? 2 / 3 : 1 / 3)
+    : base;
   curSub++;
   if (curSub >= settings.subdiv) { curSub = 0; curBeat = (curBeat + 1) % settings.num; }
 }

@@ -81,8 +81,9 @@
   .chips button { width:48px; height:46px; border-radius:14px; border:0; background:#22252c; color:#9aa1ad;
                   font-size:20px; font-weight:700; cursor:pointer; }
   .chips button.active { background:#ffb020; color:#14161a; }
-  #shuffleBtn { height:46px; padding:0 18px; border-radius:14px; border:0; background:#22252c;
-                color:#9aa1ad; font-size:16px; font-weight:700; cursor:pointer; }
+  #shuffleBtn { height:46px; min-width:150px; padding:0 26px; border-radius:14px; border:0;
+                background:#22252c; color:#9aa1ad; font-size:17px; font-weight:700;
+                cursor:pointer; white-space:nowrap; margin-top:8px; }
   #shuffleBtn.active { background:#ffb020; color:#14161a; }
   #shuffleBtn[hidden] { display:none; }
   #pattern { display:flex; gap:8px; justify-content:center; min-height:44px; align-items:center; }
@@ -170,7 +171,8 @@
     <button id="sigBtn">4/4</button>
 
     <div class="rowLabel">Subdivision（每拍分幾多）</div>
-    <div class="chips"><span class="chips" id="subChips"></span><button id="shuffleBtn" hidden>Shuffle</button></div>
+    <div class="chips" id="subChips"></div>
+    <button id="shuffleBtn" hidden>Shuffle</button>
 
     <div class="rowLabel">Accent Pattern（㩒粒點切換）</div>
     <div id="pattern"></div>
@@ -191,7 +193,7 @@
     <button id="sigDone">完成</button>
   </div>
 </div>
-<footer id="ver">A4 = 440 Hz · 學生版 v18</footer>
+<footer id="ver">A4 = 440 Hz · 學生版 v19</footer>
 
 <script src="pitch.js"></script>
 <script>

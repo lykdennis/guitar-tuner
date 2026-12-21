@@ -85,12 +85,13 @@
                 background:#22252c; color:#9aa1ad; font-size:17px; font-weight:700;
                 cursor:pointer; white-space:nowrap; margin-top:8px; }
   #shuffleBtn.active { background:#ffb020; color:#14161a; }
-  #shuffleBtn[hidden] { display:none; }
+  #shuffleWrap { height:54px; display:flex; align-items:flex-start; justify-content:center; }
   #pattern { display:flex; gap:6px; width:100%; margin-top:4px; }
   #pattern button { flex:1 1 0; min-width:0; height:68px; border:0; background:transparent;
                     cursor:pointer; padding:0; display:flex; align-items:flex-end; }
   #pattern .bar { display:block; width:100%; border-radius:8px; transition:filter .05s; }
   #pattern .accent .bar { height:60px; background:#ffb020; }
+  #pattern .down .bar { height:60px; background:#3ddc84; }
   #pattern .normal .bar { height:40px; background:#8b929e; }
   #pattern .mute .bar { height:40px; background:transparent; border:2px solid #4a4f59; box-sizing:border-box; }
   #pattern button.on .bar { filter:brightness(1.9); box-shadow:0 0 14px rgba(255,255,255,.75); }
@@ -170,7 +171,7 @@
 
     <div class="rowLabel">Subdivision（每拍分幾多）</div>
     <div class="chips" id="subChips"></div>
-    <button id="shuffleBtn" hidden>Shuffle</button>
+    <div id="shuffleWrap"><button id="shuffleBtn">Shuffle</button></div>
 
     <div class="rowLabel">Accent Pattern（㩒條 Bar 切換）</div>
     <div id="pattern"></div>
@@ -189,7 +190,7 @@
     <button id="sigDone">完成</button>
   </div>
 </div>
-<footer id="ver">A4 = 440 Hz · 學生版 v21</footer>
+<footer id="ver">A4 = 440 Hz · 學生版 v22</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -207,7 +208,7 @@ if (![2, 4, 8].includes(settings.den)) settings.den = 4;
 if (!['half', 'quarter', 'dotted', 'eighth'].includes(settings.unit)) settings.unit = 'quarter';
 function defaultPattern() {
   return Array.from({ length: settings.num }, (_, i) =>
-    i === 0 || (settings.den === 8 && settings.num % 3 === 0 && settings.num > 3 && i % 3 === 0) ? 2 : 1);
+    i === 0 ? 3 : (settings.den === 8 && settings.num % 3 === 0 && settings.num > 3 && i % 3 === 0) ? 2 : 1);
 }
 settings.subdiv = Math.max(1, Math.min(6, settings.subdiv || 1));
 if (!Array.isArray(settings.pattern) || settings.pattern.length !== settings.num)
@@ -600,14 +601,15 @@ function renderMetro() {
     chips.appendChild(b);
   }
   const sh = $('shuffleBtn');
-  sh.hidden = !(settings.subdiv === 2 || settings.subdiv === 4);
-  sh.className = settings.shuffle && !sh.hidden ? 'active' : '';
+  const shShow = settings.subdiv === 2 || settings.subdiv === 4;
+  sh.style.visibility = shShow ? 'visible' : 'hidden';
+  sh.className = settings.shuffle && shShow ? 'active' : '';
   const pat = $('pattern'); pat.innerHTML = '';
   settings.pattern.forEach((v, i) => {
     const b = document.createElement('button');
-    b.className = v === 2 ? 'accent' : v === 1 ? 'normal' : 'mute';
+    b.className = v === 3 ? 'down' : v === 2 ? 'accent' : v === 1 ? 'normal' : 'mute';
     b.innerHTML = '<span class="bar"></span>';
-    b.onclick = () => { settings.pattern[i] = v === 2 ? 1 : v === 1 ? 0 : 2; persist(); renderMetro(); };
+    b.onclick = () => { settings.pattern[i] = v === 3 ? 2 : v === 2 ? 1 : v === 1 ? 0 : 3; persist(); renderMetro(); };
     pat.appendChild(b);
   });
 }
@@ -722,7 +724,7 @@ function scheduleStep() {
   if (v > 0) {
     let kind;
     if (curSub > 0) kind = 'sub';
-    else if (curBeat === 0 && v === 2) kind = 'down';
+    else if (v === 3) kind = 'down';
     else if (v === 2) kind = 'accent';
     else kind = 'beat';
     click(nextTime, kind);

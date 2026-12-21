@@ -190,7 +190,7 @@
     <button id="sigDone">完成</button>
   </div>
 </div>
-<footer id="ver">A4 = 440 Hz · 學生版 v22</footer>
+<footer id="ver">A4 = 440 Hz · 學生版 v23</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -207,8 +207,9 @@ settings.num = Math.max(1, Math.min(12, settings.num || 4));
 if (![2, 4, 8].includes(settings.den)) settings.den = 4;
 if (!['half', 'quarter', 'dotted', 'eighth'].includes(settings.unit)) settings.unit = 'quarter';
 function defaultPattern() {
+  const compound = settings.den === 8 && settings.num % 3 === 0;
   return Array.from({ length: settings.num }, (_, i) =>
-    i === 0 ? 3 : (settings.den === 8 && settings.num % 3 === 0 && settings.num > 3 && i % 3 === 0) ? 2 : 1);
+    i === 0 ? 3 : compound ? (i % 3 === 0 ? 2 : 1) : 2);
 }
 settings.subdiv = Math.max(1, Math.min(6, settings.subdiv || 1));
 if (!Array.isArray(settings.pattern) || settings.pattern.length !== settings.num)

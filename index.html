@@ -201,7 +201,7 @@
     <button id="sigDone">完成</button>
   </div>
 </div>
-<footer id="ver">A4 = 440 Hz · v27</footer>
+<footer id="ver">A4 = 440 Hz · v28</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -804,8 +804,6 @@ $('metroBtn').onclick = () => metroOn ? stopMetro() : startMetro();
 
 renderModes();
 renderMetro();
-$('ver').textContent += window.AndroidTuner ? ' · native'
-  : navigator.userAgent.includes('GuitarToolApp') ? ' · app-no-bridge' : ' · web';
 startTuner();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

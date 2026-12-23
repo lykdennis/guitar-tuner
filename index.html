@@ -11,15 +11,18 @@
 <link rel="apple-touch-icon" href="icon11-192.png">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   body { margin:0; background:#14161a; color:#f2f3f5; font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif;
-         min-height:100dvh; display:flex; flex-direction:column; align-items:center; }
-  main { width:100%; max-width:520px; flex:1; display:flex; flex-direction:column;
+         min-height:100dvh; overflow-x:hidden; }
+  #app { position:relative; width:100%; max-width:520px; min-height:100dvh; margin:0 auto;
+         display:flex; flex-direction:column; transform-origin:top center; }
+  main { width:100%; flex:1; min-height:0; display:flex; flex-direction:column;
          padding:calc(12px + env(safe-area-inset-top, 0px)) 20px calc(16px + env(safe-area-inset-bottom, 0px)); }
   .tabs { display:flex; background:#22252c; border-radius:14px; padding:4px; margin-bottom:12px; }
   .tabs button { flex:1; border:0; background:transparent; color:#9aa1ad; font-size:18px; font-weight:600;
                  padding:10px 0; border-radius:10px; cursor:pointer; }
   .tabs button.active { background:#f2f3f5; color:#14161a; }
-  section { display:none; flex-direction:column; align-items:center; flex:1; }
+  section { display:none; flex-direction:column; align-items:center; flex:1; min-height:0; width:100%; }
   section.active { display:flex; }
   /* Tuner */
   #note { font-size:120px; font-weight:700; line-height:1.05; min-height:132px; text-align:center; width:100%; }
@@ -42,9 +45,9 @@
   .level { height:8px; background:#22252c; border-radius:4px; overflow:hidden; margin-top:6px; }
   #levelBar { height:100%; width:0%; background:#ffb020; border-radius:4px; transition:width .06s linear; }
   .hint { color:#6b7280; font-size:14px; text-align:center; margin-top:16px; line-height:1.6; }
-  #modeRow { display:flex; gap:8px; justify-content:center; margin:6px 0 10px; flex-wrap:wrap; }
-  #modeRow button { border:0; background:#22252c; color:#9aa1ad; font-size:16px; font-weight:600;
-                    padding:9px 16px; border-radius:999px; cursor:pointer; }
+  #modeRow { display:flex; gap:8px; justify-content:center; margin:6px 0 10px; flex-wrap:nowrap; width:100%; }
+  #modeRow button { flex:1 1 0; min-width:0; white-space:nowrap; border:0; background:#22252c; color:#9aa1ad; font-size:16px; font-weight:600;
+                    padding:9px 8px; border-radius:999px; cursor:pointer; }
   #modeRow button.active { background:#ffb020; color:#14161a; }
   #headstock { width:100%; max-width:400px; margin:2px auto 0; }
   #headstock svg { width:100%; height:auto; display:block; }
@@ -62,8 +65,8 @@
   .pegG.locked .pegBtn { fill:#ffb020; stroke:#f2f3f5; stroke-width:3.5; }
   .pegG.locked .pegLabel { fill:#ffb020; }
   .pegG.locked .pegSub { fill:#ffb020; font-weight:700; }
-  #autoRow { display:flex; justify-content:center; align-items:center; gap:12px; margin-top:2px; min-height:40px; }
-  #lockLabel { color:#ffb020; font-size:16px; font-weight:700; }
+  #autoRow { display:flex; justify-content:center; align-items:center; gap:12px; margin-top:2px; min-height:40px; width:100%; flex-wrap:nowrap; }
+  #lockLabel { color:#ffb020; font-size:16px; font-weight:700; white-space:nowrap; }
   #autoBtn { height:40px; min-width:130px; padding:0 22px; border-radius:12px; border:0;
              background:#22252c; color:#9aa1ad; font-size:16px; font-weight:700; cursor:pointer; }
   #autoBtn.active { background:#ffb020; color:#14161a; }
@@ -83,12 +86,12 @@
   #tapBtn { border:0; background:#22252c; color:#f2f3f5; font-size:17px; font-weight:600;
             padding:9px 24px; border-radius:12px; cursor:pointer; margin:4px 0 6px; }
   #tapBtn:active { background:#2c3038; }
-  .rowLabel { align-self:flex-start; color:#9aa1ad; font-size:14px; font-weight:600; margin:10px 0 6px; }
+  .rowLabel { align-self:flex-start; color:#9aa1ad; font-size:14px; font-weight:600; margin:10px 0 6px; white-space:nowrap; }
   .stepper { display:flex; align-items:center; gap:18px; }
   .stepper .val { font-size:26px; font-weight:700; min-width:44px; text-align:center; font-variant-numeric:tabular-nums; }
   .stepper button { width:42px; height:42px; border-radius:50%; border:0; background:#22252c; color:#f2f3f5; font-size:24px; cursor:pointer; }
-  .chips { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
-  .chips button { width:48px; height:46px; border-radius:14px; border:0; background:#22252c; color:#9aa1ad;
+  .chips { display:flex; gap:8px; flex-wrap:nowrap; justify-content:center; width:100%; }
+  .chips button { flex:1 1 0; min-width:0; max-width:48px; height:46px; border-radius:14px; border:0; background:#22252c; color:#9aa1ad;
                   font-size:20px; font-weight:700; cursor:pointer; }
   .chips button.active { background:#ffb020; color:#14161a; }
   #shuffleBtn { height:46px; min-width:150px; padding:0 26px; border-radius:14px; border:0;
@@ -132,10 +135,190 @@
   .bigBtn { margin-top:auto; width:100%; border:0; border-radius:16px; padding:16px 0; font-size:21px;
             font-weight:700; cursor:pointer; background:#ffb020; color:#14161a; }
   .bigBtn.stop { background:#e5484d; color:#fff; }
-  footer { color:#4a4f59; font-size:12px; padding:10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  footer { color:#4a4f59; font-size:12px; text-align:center; padding:10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Keep the same one-screen layout on narrower phones: controls stay on
+     one row and shrink instead of wrapping to a second line. */
+  @media (max-width:400px) {
+    main { padding-left:16px; padding-right:16px; }
+    #modeRow { gap:6px; }
+    #modeRow button { font-size:14px; padding-left:4px; padding-right:4px; }
+    #autoRow { gap:8px; }
+    #lockLabel { font-size:15px; }
+    .bpmRow { gap:8px; }
+    #unitRow { gap:6px; }
+    #unitRow button { width:50px; }
+    .chips { gap:6px; }
+    .rowLabel { font-size:13px; }
+  }
+  @media (max-width:340px) {
+    main { padding-left:12px; padding-right:12px; }
+    #modeRow { gap:4px; }
+    #modeRow button { font-size:12px; }
+    .gaugeLabels { font-size:11px; }
+    #autoBtn { min-width:96px; padding-left:14px; padding-right:14px; }
+    #lockLabel { font-size:13px; }
+    #unitRow button { width:44px; }
+    .chips { gap:4px; }
+    .rowLabel { font-size:12px; }
+  }
+
+  /* Shorter phones (including iPhone Safari with browser bars): compact
+     spacing and a smaller headstock first, so every important control
+     stays visible without scrolling. */
+  @media (max-height:880px) {
+    main { padding-top:calc(10px + env(safe-area-inset-top, 0px)); padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px)); }
+    .tabs { margin-bottom:8px; }
+    .tabs button { font-size:17px; padding-top:8px; padding-bottom:8px; }
+    #modeRow { margin:4px 0 6px; }
+    #modeRow button { font-size:15px; padding-top:8px; padding-bottom:8px; }
+    #note { font-size:104px; min-height:112px; }
+    #panelTuner:not(.chromatic) #note { font-size:64px; min-height:70px; }
+    #centsText { font-size:19px; min-height:25px; }
+    .gauge { height:58px; margin:10px 0 4px; }
+    .gauge .track { top:24px; }
+    .gauge .tick { top:17px; height:16px; }
+    .gauge .center { top:10px; height:30px; }
+    #needle { top:3px; height:46px; }
+    #freqText { font-size:14px; margin-top:8px; min-height:19px; }
+    #headstock { max-width:320px; }
+    #autoRow { min-height:36px; }
+    #autoBtn { height:36px; }
+    .levelWrap { margin-top:12px; }
+    .hint { font-size:13px; margin-top:10px; line-height:1.45; }
+    #bpm { font-size:60px; }
+    #unitRow button { height:42px; }
+    .bpmRow { margin:2px 0; }
+    .round { width:44px; height:44px; }
+    #tapBtn { padding-top:8px; padding-bottom:8px; margin:2px 0 4px; }
+    .rowLabel { margin:7px 0 4px; }
+    #sigBtn { font-size:27px; padding:7px 30px; }
+    .chips button { height:42px; }
+    #shuffleWrap { height:48px; }
+    #shuffleBtn { height:42px; margin-top:6px; }
+    #pattern button { height:60px; }
+    #pattern .accent .bar, #pattern .down .bar { height:52px; }
+    #pattern .normal .bar, #pattern .mute .bar { height:36px; }
+    .bigBtn { padding-top:14px; padding-bottom:14px; }
+    footer { padding-top:7px; padding-bottom:calc(7px + env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (max-height:820px) {
+    main { padding-top:calc(8px + env(safe-area-inset-top, 0px)); padding-left:16px; padding-right:16px; padding-bottom:calc(8px + env(safe-area-inset-bottom, 0px)); }
+    .tabs { margin-bottom:6px; }
+    .tabs button { font-size:16px; padding-top:7px; padding-bottom:7px; }
+    #modeRow button { font-size:14px; padding-top:7px; padding-bottom:7px; }
+    #note { font-size:92px; min-height:100px; }
+    #panelTuner:not(.chromatic) #note { font-size:56px; min-height:62px; }
+    #centsText { font-size:17px; min-height:22px; }
+    .gauge { height:50px; margin:7px 0 3px; }
+    .gauge .track { top:21px; }
+    .gauge .tick { top:15px; height:14px; }
+    .gauge .center { top:8px; height:26px; }
+    #needle { height:40px; }
+    #freqText { font-size:12px; margin-top:5px; min-height:17px; }
+    #headstock { max-width:285px; }
+    #autoRow { min-height:34px; }
+    #autoBtn { height:34px; font-size:15px; }
+    #lockLabel { font-size:14px; }
+    .levelWrap { margin-top:9px; }
+    .hint { display:none; }
+    #bpm { font-size:54px; }
+    #bpmLabel { font-size:12px; }
+    #unitRow button { width:50px; height:38px; }
+    #unitRow svg { height:29px; }
+    .round { width:42px; height:42px; }
+    input[type=range] { height:32px; }
+    #tapBtn { font-size:16px; padding-top:7px; padding-bottom:7px; }
+    .rowLabel { font-size:13px; margin:5px 0 3px; }
+    #sigBtn { font-size:25px; padding:6px 28px; }
+    .chips button { height:40px; }
+    #shuffleWrap { height:44px; }
+    #shuffleBtn { height:38px; }
+    #pattern button { height:56px; }
+    #pattern .accent .bar, #pattern .down .bar { height:48px; }
+    #pattern .normal .bar, #pattern .mute .bar { height:32px; }
+    .bigBtn { padding-top:13px; padding-bottom:13px; }
+    footer { font-size:11px; padding-top:6px; padding-bottom:calc(6px + env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (max-height:700px) {
+    main { padding-top:calc(6px + env(safe-area-inset-top, 0px)); padding-left:14px; padding-right:14px; padding-bottom:calc(6px + env(safe-area-inset-bottom, 0px)); }
+    .tabs { margin-bottom:5px; }
+    .tabs button { font-size:15px; padding-top:6px; padding-bottom:6px; }
+    #modeRow { margin:3px 0 5px; }
+    #modeRow button { font-size:13px; padding-top:6px; padding-bottom:6px; }
+    #note { font-size:80px; min-height:88px; }
+    #panelTuner:not(.chromatic) #note { font-size:48px; min-height:54px; }
+    #centsText { font-size:15px; min-height:20px; }
+    .gauge { height:44px; margin:5px 0 2px; }
+    .gauge .track { top:18px; }
+    .gauge .tick { top:13px; height:12px; }
+    .gauge .center { top:7px; height:22px; }
+    #needle { height:34px; }
+    .gaugeLabels { font-size:12px; }
+    #freqText { font-size:11px; margin-top:3px; min-height:15px; }
+    #headstock { max-width:235px; }
+    #autoRow { min-height:32px; }
+    #autoBtn { height:32px; min-width:104px; font-size:14px; }
+    #lockLabel { font-size:13px; }
+    .levelWrap { display:none; }
+    #bpm { font-size:48px; }
+    #unitRow button { width:46px; height:34px; }
+    #unitRow svg { height:26px; }
+    .round { width:38px; height:38px; font-size:24px; }
+    input[type=range] { height:28px; }
+    #tapBtn { font-size:15px; padding-top:6px; padding-bottom:6px; }
+    .rowLabel { font-size:12px; margin:4px 0 2px; }
+    #sigBtn { font-size:23px; padding:5px 24px; }
+    .chips button { height:36px; font-size:18px; }
+    #shuffleWrap { height:40px; }
+    #shuffleBtn { height:34px; font-size:15px; margin-top:4px; }
+    #pattern button { height:48px; }
+    #pattern .accent .bar, #pattern .down .bar { height:42px; }
+    #pattern .normal .bar, #pattern .mute .bar { height:28px; }
+    .bigBtn { font-size:19px; padding-top:11px; padding-bottom:11px; }
+    footer { padding-top:5px; padding-bottom:calc(5px + env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (max-height:600px) {
+    main { padding-top:calc(5px + env(safe-area-inset-top, 0px)); padding-left:12px; padding-right:12px; padding-bottom:calc(5px + env(safe-area-inset-bottom, 0px)); }
+    .tabs { margin-bottom:4px; }
+    .tabs button { font-size:14px; padding-top:5px; padding-bottom:5px; }
+    #modeRow button { font-size:12px; padding-top:5px; padding-bottom:5px; }
+    #note { font-size:68px; min-height:76px; }
+    #panelTuner:not(.chromatic) #note { font-size:42px; min-height:47px; }
+    #centsText { font-size:14px; min-height:18px; }
+    .gauge { height:38px; margin:4px 0 1px; }
+    .gauge .track { top:16px; }
+    .gauge .tick { top:11px; height:10px; }
+    .gauge .center { top:6px; height:20px; }
+    #needle { height:30px; }
+    .gaugeLabels { font-size:11px; }
+    #freqText { font-size:10px; margin-top:2px; min-height:14px; }
+    #headstock { max-width:198px; }
+    #autoRow { min-height:28px; }
+    #autoBtn { height:28px; min-width:92px; font-size:13px; }
+    #lockLabel { font-size:12px; }
+    #bpm { font-size:42px; }
+    #bpmLabel { font-size:11px; }
+    #unitRow button { width:42px; height:30px; }
+    #unitRow svg { width:22px; height:23px; }
+    .round { width:34px; height:34px; font-size:22px; }
+    input[type=range] { height:24px; }
+    #tapBtn { font-size:14px; padding-top:5px; padding-bottom:5px; }
+    .rowLabel { font-size:11px; margin:3px 0 2px; }
+    #sigBtn { font-size:21px; padding:4px 22px; }
+    .chips button { height:32px; font-size:16px; }
+    #shuffleWrap { height:36px; }
+    #shuffleBtn { height:30px; font-size:14px; }
+    #pattern button { height:42px; }
+    #pattern .accent .bar, #pattern .down .bar { height:36px; }
+    #pattern .normal .bar, #pattern .mute .bar { height:24px; }
+    .bigBtn { font-size:18px; padding-top:9px; padding-bottom:9px; }
+    footer { font-size:10px; padding-top:4px; padding-bottom:calc(4px + env(safe-area-inset-bottom, 0px)); }
+  }
 </style>
 </head>
 <body>
+<div id="app">
 <main>
   <div class="tabs">
     <button id="tabTuner" class="active">Tuner</button>
@@ -190,6 +373,8 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
+<footer id="ver">A4 = 440 Hz · v29</footer>
+</div>
 <div id="sigSheet">
   <div class="sigPanel">
     <h3>拍號</h3>
@@ -201,7 +386,6 @@
     <button id="sigDone">完成</button>
   </div>
 </div>
-<footer id="ver">A4 = 440 Hz · v28</footer>
 
 <script src="pitch.js"></script>
 <script>
@@ -241,6 +425,35 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && (tunerOn || metroOn)) keepAwake(true);
 });
 
+/* ---------- Fit one screen on different phones ---------- */
+// CSS tiers handle ordinary phone sizes. This is the safety net for a
+// shorter browser viewport (for example iPhone Safari with its bars
+// showing) or larger system text: only if an important control would fall
+// below the visible screen does the whole app scale down just enough to
+// bring it back into view. Tall phones keep the original layout untouched.
+function fitLayout() {
+  const app = $('app');
+  app.style.transform = '';
+  app.style.marginBottom = '';
+  document.body.style.overflow = '';
+  const metro = $('panelMetro').classList.contains('active');
+  const key = metro ? $('metroBtn')
+    : $('panelTuner').classList.contains('chromatic')
+      ? document.querySelector('.levelWrap') : $('autoRow');
+  const footer = $('ver');
+  const keyBottom = key.offsetTop + key.offsetHeight;
+  const fullHeight = footer.offsetTop + footer.offsetHeight;
+  const viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  if (keyBottom <= viewportHeight || fullHeight <= viewportHeight) return;
+  const scale = Math.max(0.55, viewportHeight / fullHeight);
+  app.style.transform = `scale(${scale})`;
+  app.style.marginBottom = `${-fullHeight * (1 - scale)}px`;
+  document.body.style.overflow = 'hidden';
+}
+window.addEventListener('resize', fitLayout);
+window.addEventListener('orientationchange', fitLayout);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', fitLayout);
+
 /* ---------- Tabs ---------- */
 function showTab(metro) {
   $('tabTuner').classList.toggle('active', !metro);
@@ -249,6 +462,7 @@ function showTab(metro) {
   $('panelMetro').classList.toggle('active', metro);
   if (metro && tunerOn) stopTuner();
   if (!metro) { if (metroOn) stopMetro(); if (!tunerOn) startTuner(); }
+  requestAnimationFrame(fitLayout);
 }
 $('tabTuner').onclick = () => showTab(false);
 $('tabMetro').onclick = () => showTab(true);
@@ -460,7 +674,7 @@ function renderModes() {
   pegEls = []; stringEls = [];
   const strings = MODES[settings.mode].strings;
   const hs = $('headstock');
-  if (!strings) { hs.innerHTML = ''; return; }
+  if (!strings) { hs.innerHTML = ''; requestAnimationFrame(fitLayout); return; }
   const rows = Math.ceil(strings.length / 2);
   const pegY = r => rows === 3 ? [72, 148, 224][r]
     : settings.mode === 'bass' ? [58, 122, 186, 250][r] : [104, 196][r];
@@ -515,6 +729,7 @@ function renderModes() {
   });
   stringEls = [...hs.querySelectorAll('.stringLine')];
   updateAutoBtn();
+  requestAnimationFrame(fitLayout);
 }
 function updateAutoBtn() {
   $('autoBtn').className = lockedString === null ? 'active' : '';
@@ -804,6 +1019,7 @@ $('metroBtn').onclick = () => metroOn ? stopMetro() : startMetro();
 
 renderModes();
 renderMetro();
+fitLayout();
 startTuner();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

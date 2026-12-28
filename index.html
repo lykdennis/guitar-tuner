@@ -14,8 +14,8 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   body { margin:0; background:#14161a; color:#f2f3f5; font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans TC",sans-serif;
-         min-height:100dvh; overflow-x:hidden; }
-  #app { position:relative; width:100%; max-width:520px; min-height:100dvh; margin:0 auto;
+         min-height:100dvh; overflow-x:hidden; display:flex; flex-direction:column; }
+  #app { position:relative; width:100%; max-width:520px; flex:1; min-height:0; margin:0 auto;
          display:flex; flex-direction:column; transform-origin:top center; }
   main { width:100%; flex:1; min-height:0; display:flex; flex-direction:column;
          padding:calc(calc(12px * var(--s)) + env(safe-area-inset-top, calc(0px * var(--s)))) calc(20px * var(--s)) calc(calc(16px * var(--s)) + env(safe-area-inset-bottom, calc(0px * var(--s)))); }
@@ -142,6 +142,10 @@
                 border-radius:999px; padding:calc(7px * var(--s)) calc(14px * var(--s)); font-size:calc(14px * var(--s));
                 font-weight:700; cursor:pointer; white-space:nowrap; }
   #installBtn[hidden] { display:none; }
+  body.install-visible #app { padding-bottom:calc(58px * var(--s)); }
+  body.install-visible footer { position:fixed; left:50%; bottom:0; transform:translateX(-50%);
+                                width:min(100%,520px); z-index:40; background:rgba(20,22,26,.97); }
+  body.install-visible .hint .hintExtra { display:none; }
   #installSheet { position:fixed; inset:0; background:rgba(0,0,0,.62); display:none; align-items:flex-end;
                   justify-content:center; z-index:60; }
   #installSheet.open { display:flex; }
@@ -228,7 +232,7 @@
       <label>輸入音量</label>
       <div class="level"><div id="levelBar"></div></div>
     </div>
-    <div class="hint">㩒一下畫面開始，手機放近樂器，逐條弦彈。<br>㩒弦鈕聽標準音兼鎖定嗰條弦，㩒「自動」回復自動識別。變綠即係準（±3 cents 內）。</div>
+    <div class="hint">㩒一下畫面開始，手機放近樂器，逐條弦彈。<br><span class="hintExtra">㩒弦鈕聽標準音兼鎖定嗰條弦，㩒「自動」回復自動識別。變綠即係準（±3 cents 內）。</span></div>
   </section>
 
   <section id="panelMetro">
@@ -255,8 +259,8 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
-<footer id="ver"><span>A4 = 440 Hz · v31</span><button id="installBtn" type="button" hidden>↓ 安裝 App</button></footer>
 </div>
+<footer id="ver"><span>A4 = 440 Hz · v32</span><button id="installBtn" type="button" hidden>↓ 安裝 App</button></footer>
 <div id="sigSheet">
   <div class="sigPanel">
     <h3>拍號</h3>
@@ -335,17 +339,16 @@ function fitLayout() {
   app.style.marginBottom = '';
   document.body.style.overflow = '';
   const metro = $('panelMetro').classList.contains('active');
-  const footer = $('ver');
-  const key = !$('installBtn').hidden ? footer
-    : metro ? $('metroBtn')
+  const key = metro ? $('metroBtn')
     : $('panelTuner').classList.contains('chromatic')
       ? document.querySelector('.levelWrap') : $('autoRow');
+  const footerReserve = $('installBtn').hidden ? 0 : $('ver').offsetHeight;
+  const availableHeight = Math.max(320, viewportHeight - footerReserve);
   const keyBottom = key.offsetTop + key.offsetHeight;
-  const fullHeight = footer.offsetTop + footer.offsetHeight;
-  if (keyBottom <= viewportHeight || fullHeight <= viewportHeight) return;
-  const scale = Math.max(0.55, viewportHeight / fullHeight);
+  if (keyBottom <= availableHeight) return;
+  const scale = Math.max(0.55, availableHeight / keyBottom);
   app.style.transform = `scale(${scale})`;
-  app.style.marginBottom = `${-fullHeight * (1 - scale)}px`;
+  app.style.marginBottom = `${-app.offsetHeight * (1 - scale)}px`;
   document.body.style.overflow = 'hidden';
 }
 window.addEventListener('resize', fitLayout);
@@ -925,12 +928,15 @@ const isStandaloneApp = () =>
   window.navigator.standalone === true;
 function refreshInstallBtn() {
   installBtn.hidden = isStandaloneApp();
+  document.body.classList.toggle('install-visible', !installBtn.hidden);
 }
 refreshInstallBtn();
 window.addEventListener('appinstalled', () => {
   window.__deferredInstallPrompt = null;
   installBtn.hidden = true;
+  document.body.classList.remove('install-visible');
   closeInstallSheet(false);
+  fitLayout();
 });
 let installSheetPushed = false;
 function installGuide() {
@@ -993,7 +999,11 @@ installBtn.onclick = async () => {
     try {
       await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
-      if (choice && choice.outcome === 'accepted') installBtn.hidden = true;
+      if (choice && choice.outcome === 'accepted') {
+        installBtn.hidden = true;
+        document.body.classList.remove('install-visible');
+        fitLayout();
+      }
     } catch {
       openInstallSheet();
     }

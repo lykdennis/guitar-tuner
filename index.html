@@ -136,7 +136,38 @@
   .bigBtn { margin-top:auto; width:100%; border:0; border-radius:calc(16px * var(--s)); padding:calc(16px * var(--s)) 0; font-size:calc(21px * var(--s));
             font-weight:700; cursor:pointer; background:#ffb020; color:#14161a; }
   .bigBtn.stop { background:#e5484d; color:#fff; }
-  footer { color:#4a4f59; font-size:calc(12px * var(--s)); text-align:center; padding:calc(10px * var(--s)) calc(10px * var(--s)) calc(calc(10px * var(--s)) + env(safe-area-inset-bottom, calc(0px * var(--s)))); }
+  footer { color:#4a4f59; font-size:calc(12px * var(--s)); text-align:center; padding:calc(8px * var(--s)) calc(10px * var(--s)) calc(calc(8px * var(--s)) + env(safe-area-inset-bottom, calc(0px * var(--s))));
+           display:flex; align-items:center; justify-content:center; gap:calc(14px * var(--s)); }
+  #installBtn { border:calc(1.5px * var(--s)) solid #f59e0b; color:#fbbf24; background:rgba(245,158,11,.12);
+                border-radius:999px; padding:calc(7px * var(--s)) calc(14px * var(--s)); font-size:calc(14px * var(--s));
+                font-weight:700; cursor:pointer; white-space:nowrap; }
+  #installBtn[hidden] { display:none; }
+  #installSheet { position:fixed; inset:0; background:rgba(0,0,0,.62); display:none; align-items:flex-end;
+                  justify-content:center; z-index:60; }
+  #installSheet.open { display:flex; }
+  .installPanel { width:min(100%,520px); background:#20242c; color:#f3f4f6;
+                  border-radius:calc(24px * var(--s)) calc(24px * var(--s)) 0 0;
+                  padding:calc(14px * var(--s)) calc(20px * var(--s)) calc(calc(22px * var(--s)) + env(safe-area-inset-bottom, calc(0px * var(--s))));
+                  box-shadow:0 calc(-12px * var(--s)) calc(40px * var(--s)) rgba(0,0,0,.45);
+                  animation:installUp .22s ease-out; }
+  @keyframes installUp { from { transform:translateY(24px); opacity:.4; } to { transform:none; opacity:1; } }
+  .installGrab { width:calc(42px * var(--s)); height:calc(5px * var(--s)); border-radius:999px; background:#555c68;
+                 margin:0 auto calc(16px * var(--s)); }
+  .installHead { display:flex; align-items:center; gap:calc(13px * var(--s)); margin-bottom:calc(8px * var(--s)); }
+  .installHead img { width:calc(52px * var(--s)); height:calc(52px * var(--s)); border-radius:calc(13px * var(--s)); }
+  .installHead h2 { font-size:calc(20px * var(--s)); margin:0 0 calc(3px * var(--s)); }
+  .installHead p { font-size:calc(13px * var(--s)); color:#aeb6c2; margin:0; line-height:1.4; }
+  .installStep { display:flex; gap:calc(12px * var(--s)); align-items:center; padding:calc(11px * var(--s)) 0;
+                 border-top:1px solid #303641; font-size:calc(15px * var(--s)); line-height:1.4; }
+  .installNum { flex:0 0 calc(27px * var(--s)); height:calc(27px * var(--s)); border-radius:50%; background:#f59e0b;
+                color:#171717; display:grid; place-items:center; font-weight:800; font-size:calc(14px * var(--s)); }
+  .installStep .sub { color:#aeb6c2; font-size:calc(13px * var(--s)); margin-top:calc(2px * var(--s)); }
+  .shareGlyph { display:inline-grid; place-items:center; width:calc(25px * var(--s)); height:calc(25px * var(--s));
+                border:calc(1.7px * var(--s)) solid #60a5fa; border-radius:calc(6px * var(--s)); color:#60a5fa;
+                font-weight:800; vertical-align:calc(-6px * var(--s)); margin:0 calc(2px * var(--s)); }
+  #installClose { width:100%; margin-top:calc(14px * var(--s)); border:0; border-radius:calc(13px * var(--s));
+                  background:#343b47; color:#fff; padding:calc(13px * var(--s)); font-size:calc(15px * var(--s));
+                  font-weight:700; cursor:pointer; }
 
   /* Narrower phones: controls stay on one row and shrink
      instead of wrapping to a second line. */
@@ -161,6 +192,11 @@
 <script>
   document.documentElement.style.setProperty('--s',
     Math.max(0.62, Math.min(1, window.innerHeight / 800)));
+  window.__deferredInstallPrompt = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    window.__deferredInstallPrompt = e;
+  });
 </script>
 </head>
 <body>
@@ -219,7 +255,7 @@
     <button id="metroBtn" class="bigBtn">開始</button>
   </section>
 </main>
-<footer id="ver">A4 = 440 Hz · v30</footer>
+<footer id="ver"><span>A4 = 440 Hz · v31</span><button id="installBtn" type="button" hidden>↓ 安裝 App</button></footer>
 </div>
 <div id="sigSheet">
   <div class="sigPanel">
@@ -230,6 +266,18 @@
       <div class="sigCol" id="sigDenCol"></div>
     </div>
     <button id="sigDone">完成</button>
+  </div>
+</div>
+
+<div id="installSheet" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+  <div class="installPanel">
+    <div class="installGrab"></div>
+    <div class="installHead">
+      <img src="icon11-192.png" alt="">
+      <div><h2 id="installTitle">將 App 加入主畫面</h2><p id="installSub"></p></div>
+    </div>
+    <div id="installSteps"></div>
+    <button id="installClose" type="button">知道喇</button>
   </div>
 </div>
 
@@ -287,10 +335,11 @@ function fitLayout() {
   app.style.marginBottom = '';
   document.body.style.overflow = '';
   const metro = $('panelMetro').classList.contains('active');
-  const key = metro ? $('metroBtn')
+  const footer = $('ver');
+  const key = !$('installBtn').hidden ? footer
+    : metro ? $('metroBtn')
     : $('panelTuner').classList.contains('chromatic')
       ? document.querySelector('.levelWrap') : $('autoRow');
-  const footer = $('ver');
   const keyBottom = key.offsetTop + key.offsetHeight;
   const fullHeight = footer.offsetTop + footer.offsetHeight;
   if (keyBottom <= viewportHeight || fullHeight <= viewportHeight) return;
@@ -865,6 +914,97 @@ function stopMetro() {
   if (!tunerOn) keepAwake(false);
 }
 $('metroBtn').onclick = () => metroOn ? stopMetro() : startMetro();
+
+
+/* ---------- Install button (Android prompt / iPhone guide) ---------- */
+const installBtn = $('installBtn');
+const isStandaloneApp = () =>
+  window.matchMedia('(display-mode: standalone)').matches ||
+  window.matchMedia('(display-mode: fullscreen)').matches ||
+  window.matchMedia('(display-mode: minimal-ui)').matches ||
+  window.navigator.standalone === true;
+function refreshInstallBtn() {
+  installBtn.hidden = isStandaloneApp();
+}
+refreshInstallBtn();
+window.addEventListener('appinstalled', () => {
+  window.__deferredInstallPrompt = null;
+  installBtn.hidden = true;
+  closeInstallSheet(false);
+});
+let installSheetPushed = false;
+function installGuide() {
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  if (isIOS) return {
+    sub: 'iPhone 要經 Safari 分享選單安裝',
+    steps: [
+      ['㩒 Safari 分享掣 <span class="shareGlyph">↑</span>', '方框加向上箭嘴嗰個圖示'],
+      ['向下碌，揀「加入主畫面」', '旁邊會有一個 + 圖示；搵唔到就複製連結去 Safari 開'],
+      ['保持「以 Web App 開啟」', '再㩒右上角「加入」，主畫面就會有 icon']
+    ]
+  };
+  if (isAndroid) return {
+    sub: 'Android 要經瀏覽器選單安裝',
+    steps: [
+      ['用 Chrome 開呢一頁', '如果而家喺 WhatsApp／Facebook 入面開，先複製連結去 Chrome'],
+      ['㩒右上角 ⋮ 選單', ''],
+      ['揀「安裝應用程式」', '或者「加入主畫面」，之後主畫面就會有 icon']
+    ]
+  };
+  return {
+    sub: '用瀏覽器選單將呢頁安裝做 App',
+    steps: [
+      ['㩒瀏覽器選單', 'Chrome 喺右上角 ⋮'],
+      ['揀「安裝應用程式」', '或者「加入主畫面」'],
+      ['完成後由主畫面 icon 開', '全屏使用，唔使再入瀏覽器']
+    ]
+  };
+}
+function openInstallSheet() {
+  const guide = installGuide();
+  $('installSub').textContent = guide.sub;
+  $('installSteps').innerHTML = guide.steps.map((step, i) =>
+    `<div class="installStep"><span class="installNum">${i + 1}</span><div>${step[0]}` +
+    (step[1] ? `<div class="sub">${step[1]}</div>` : '') + '</div></div>').join('');
+  $('installSheet').classList.add('open');
+  if (!installSheetPushed) {
+    history.pushState({ installSheet: true }, '');
+    installSheetPushed = true;
+  }
+}
+function closeInstallSheet(useHistory = true) {
+  if (!$('installSheet').classList.contains('open')) return;
+  $('installSheet').classList.remove('open');
+  if (useHistory && installSheetPushed) history.back();
+  installSheetPushed = false;
+}
+window.addEventListener('popstate', () => {
+  if ($('installSheet').classList.contains('open')) closeInstallSheet(false);
+});
+installBtn.addEventListener('pointerdown', e => e.stopPropagation());
+$('installSheet').addEventListener('pointerdown', e => e.stopPropagation());
+installBtn.onclick = async () => {
+  const promptEvent = window.__deferredInstallPrompt;
+  if (promptEvent) {
+    window.__deferredInstallPrompt = null;
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice && choice.outcome === 'accepted') installBtn.hidden = true;
+    } catch {
+      openInstallSheet();
+    }
+    return;
+  }
+  openInstallSheet();
+};
+$('installClose').onclick = () => closeInstallSheet(true);
+$('installSheet').onclick = e => {
+  if (e.target === $('installSheet')) closeInstallSheet(true);
+};
 
 renderModes();
 renderMetro();

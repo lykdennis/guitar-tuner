@@ -273,7 +273,7 @@
   </section>
 </main>
 </div>
-<footer id="ver"><span>A4 = 440 Hz · v35</span><button id="installBtn" type="button" hidden>↓ 安裝 App</button></footer>
+<footer id="ver"><span>A4 = 440 Hz · v36</span><button id="installBtn" type="button" hidden>↓ 安裝 App</button></footer>
 <div id="sigSheet">
   <div class="sigPanel">
     <h3>拍號</h3>
@@ -358,12 +358,19 @@ function fitLayout() {
   const viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
   const footerReserve = $('ver').offsetHeight;
   const availableHeight = Math.max(320, viewportHeight - footerReserve);
-  let scale = Math.max(0.55, Math.min(1, availableHeight / 800));
-  for (let i = 0; i < 3; i++) {
+  const key = $('panelMetro').classList.contains('active')
+    ? $('metroBtn') : document.querySelector('.levelWrap');
+  // Scale both ways so the content fills the available height: shrink on
+  // short screens, grow back when space frees up (e.g. hint removed).
+  let scale = 1;
+  for (let i = 0; i < 4; i++) {
     document.documentElement.style.setProperty('--s', scale);
-    const contentHeight = app.scrollHeight;
-    if (contentHeight <= availableHeight + 1) break;
-    scale = Math.max(0.55, scale * availableHeight / contentHeight);
+    const contentHeight = key.getBoundingClientRect().bottom
+      - app.getBoundingClientRect().top + 12 * scale;
+    if (Math.abs(contentHeight - availableHeight) <= 2) break;
+    const next = Math.max(0.55, Math.min(1, scale * availableHeight / contentHeight));
+    if (Math.abs(next - scale) < 0.001) { scale = next; break; }
+    scale = next;
   }
   document.documentElement.style.setProperty('--s', scale);
 }

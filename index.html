@@ -229,7 +229,7 @@
     <div id="headstock"></div>
     <div id="autoRow"><button id="autoBtn" class="active">自動</button><span id="lockLabel"></span></div>
     <div class="levelWrap">
-      <label>輸入音量</label>
+      <label id="micLabel">輸入音量</label>
       <div class="level"><div id="levelBar"></div></div>
     </div>
     <div class="hint">㩒一下畫面開始，手機放近樂器，逐條弦彈。<br><span class="hintExtra">㩒弦鈕聽標準音兼鎖定嗰條弦，㩒「自動」回復自動識別。變綠即係準（±3 cents 內）。</span></div>
@@ -260,7 +260,7 @@
   </section>
 </main>
 </div>
-<footer id="ver"><span>A4 = 440 Hz · v32</span><button id="installBtn" type="button" hidden>↓ 安裝 App</button></footer>
+<footer id="ver"><span>A4 = 440 Hz · v33</span><button id="installBtn" type="button" hidden>↓ 安裝 App</button></footer>
 <div id="sigSheet">
   <div class="sigPanel">
     <h3>拍號</h3>
@@ -293,7 +293,7 @@ const store = {
   load() { try { return JSON.parse(localStorage.getItem('gt-settings')) || {}; } catch { return {}; } },
   save(s) { try { localStorage.setItem('gt-settings', JSON.stringify(s)); } catch {} }
 };
-const settings = Object.assign({ bpm: 80, num: 4, den: 4, unit: 'quarter', subdiv: 1, shuffle: false, pattern: null, mode: 'guitar' }, store.load());
+const settings = Object.assign({ bpm: 80, num: 4, den: 4, unit: 'quarter', subdiv: 1, shuffle: false, pattern: null, mode: 'guitar', micDeviceId: null }, store.load());
 if (settings.beats && !store.load().num) settings.num = settings.beats;
 delete settings.beats;
 settings.num = Math.max(1, Math.min(12, settings.num || 4));
@@ -376,6 +376,84 @@ let recorder = null, recorderTimer = null, recorderActive = false;
 let freqHistory = [], lastHeard = 0;
 const buf = new Float32Array(8192);
 
+
+/* Prefer the phone's built-in microphone so a Bluetooth headset stays in
+   music (A2DP) mode instead of switching to hands-free (HFP/SCO) mode. */
+const MIC_CONSTRAINTS = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+function micScore(label) {
+  const text = (label || '').toLowerCase();
+  if (!text) return 0;
+  if (/bluetooth|headset|earbud|airpod|wired|usb|external|communications|藍牙|耳機|外置/.test(text)) return -100;
+  let score = 0;
+  if (/built[- ]?in|internal|內置|手機/.test(text)) score += 100;
+  if (/microphone|mic|咪高峰|麥克風/.test(text)) score += 40;
+  if (/^default\b/.test(text)) score -= 60;
+  return score;
+}
+function pickBuiltInMic(devices) {
+  const inputs = devices.filter(d => d.kind === 'audioinput' && d.deviceId);
+  if (!inputs.length) return null;
+  const saved = inputs.find(d => d.deviceId === settings.micDeviceId);
+  if (saved && micScore(saved.label) >= 0) return saved;
+  const ranked = inputs
+    .map(d => ({ device: d, score: micScore(d.label) }))
+    .filter(x => x.score > 0)
+    .sort((a, b) => b.score - a.score);
+  if (ranked.length) return ranked[0].device;
+  return inputs.length === 1 ? inputs[0] : null;
+}
+async function openMic(deviceId) {
+  const audio = deviceId
+    ? { ...MIC_CONSTRAINTS, deviceId: { exact: deviceId } }
+    : { ...MIC_CONSTRAINTS };
+  return navigator.mediaDevices.getUserMedia({ audio });
+}
+async function getBuiltInMicStream() {
+  let devices = [];
+  try { devices = await navigator.mediaDevices.enumerateDevices(); } catch {}
+  let builtIn = pickBuiltInMic(devices);
+  if (builtIn) {
+    try {
+      const stream = await openMic(builtIn.deviceId);
+      settings.micDeviceId = builtIn.deviceId; persist();
+      return stream;
+    } catch {}
+  }
+  // First run (or labels were hidden): open the default mic once so the
+  // browser reveals device labels, then switch to the built-in mic and
+  // remember it. Later opens select it directly without touching Bluetooth.
+  let stream = await openMic(null);
+  try { devices = await navigator.mediaDevices.enumerateDevices(); } catch { devices = []; }
+  builtIn = pickBuiltInMic(devices);
+  const currentId = stream.getAudioTracks()[0]?.getSettings?.().deviceId;
+  if (builtIn && builtIn.deviceId !== currentId) {
+    stream.getTracks().forEach(t => t.stop());
+    try {
+      stream = await openMic(builtIn.deviceId);
+      settings.micDeviceId = builtIn.deviceId; persist();
+    } catch {
+      stream = await openMic(null);
+    }
+  } else if (builtIn) {
+    settings.micDeviceId = builtIn.deviceId; persist();
+  }
+  return stream;
+}
+function showMicLabel(stream) {
+  const track = stream?.getAudioTracks?.()[0];
+  const label = track?.label || '';
+  $('micLabel').textContent = label ? `輸入音量 · ${label}` : '輸入音量';
+}
+if (navigator.mediaDevices?.addEventListener) {
+  navigator.mediaDevices.addEventListener('devicechange', () => {
+    // If a Bluetooth headset connects mid-session and the browser moved
+    // capture onto it, restart on the built-in mic.
+    if (!tunerOn || !micStream) return;
+    const label = micStream.getAudioTracks()[0]?.label || '';
+    if (micScore(label) < 0) { stopTuner(); startTuner(); }
+  });
+}
+
 async function startTuner() {
   if (tunerOn) return;
   const gen = ++tunerGen;
@@ -391,9 +469,8 @@ async function startTuner() {
     return;
   }
   try {
-    micStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-    });
+    micStream = await getBuiltInMicStream();
+    showMicLabel(micStream);
   } catch (e) {
     $('centsText').textContent = '用唔到咪高峰，㩒一下畫面再試';
     return;
